@@ -1,138 +1,289 @@
 # WP 台灣週報 · 第 14 期
 
-**出刊日：** 2026-11-23
+**出刊日：** 2026-11-30
 
-本週重點：PHP 11/19 發布安全更新，其中 CVE-2026-129289（PHP-FPM）嚴重度 9.2，Wordfence 在實驗室用原生 WordPress 7.1.5 的 REST 請求重現了免登入執行程式；只有特定伺服器設定會中招，但請盡快確認主機的 PHP 版本。Wordfence 也發現自 10/26 起，針對台灣 .tw 網站的掃描攻擊明顯增加。WooCommerce 11.3.1 安全更新發布，在地金流外掛 woomp 也連續修正電子發票與定期定額問題。活動方面，台北 11/24 與 11/30 各有一場 WordPress 小聚。
+本週重點：一位外掛開發者的 WordPress.org 帳號疑似被盜，旗下 6 個外掛（含一個 WooCommerce 訂單同步外掛）被塞進可遠端操控網站的後門。好在 WordPress.org 今年加上的「新版發布等待期」與自動審查及時攔下，這些版本沒有透過自動更新送到網站上，6 個外掛也已全部下架。WordPress 7.2 推出 RC3，正式版仍是 12/8，RC4 排在 12/1；官方也整理了 PHP 8.6 對外掛的影響，有自訂串流包裝器或還在用 `spl_object_hash()` 的開發者要注意。正體中文的 7.2 翻譯已經全部完成。台灣這邊，RY Tools 把金流通知的封鎖門檻從 10 次降為 6 次。資安方面，W3 Total Cache、Schema & Structured Data、Database for Contact Form 7 等外掛都有高風險漏洞要更新。活動有今晚的台北小聚與 12/19 新竹小聚。
 
 ---
 
 ## 本週熱點
 
-### PHP 安全更新：CVE-2026-129289 影響 PHP-FPM 站台，請向主機確認
+### 6 個外掛被植入後門，WordPress.org 在推送前攔下
 
-PHP 於 11/18、11/19 釋出修補版本：8.2.36、8.3.37、8.4.28、8.5.13。Wordfence 指出，CVE-2026-129289 是 PHP-FPM 的嚴重漏洞（CVSS v4.0 為 9.2），在特定條件下，未登入的攻擊者可讓 PHP 執行「沒有經過網頁伺服器檢查」的請求，進而以網站 PHP 程序的權限執行程式碼。
+Wordfence 11/24（台北時間）發表分析：11/22（美東時間）下午約兩個小時內，同一位開發者（WP connect）名下的 6 個外掛，從開發者自己的 WordPress.org 帳號連續送出新版本。每一版都只多了同一個檔案 `includes/airwp-online.php`，偽裝成「分析與自動更新模組」，實際上是後門：每次有人瀏覽網站就會回報網站資訊給外部主機，並執行對方傳回來的 PHP 程式；還能執行系統指令、讀寫刪除檔案、匯出整個資料庫和所有使用者的密碼雜湊，甚至另外放一個網頁後門，外掛刪掉之後仍然存在。
 
-要注意的是，並非所有網站都會中招：
+受影響的外掛與版本：
 
-- **需要特定設定**：網頁伺服器必須重複使用與 PHP-FPM 之間的連線。NGINX 預設不開啟（`fastcgi_keep_conn` 預設為 off），但部分伺服器管理工具的範本會開啟；PHP 官方公告也列出 Apache `mod_proxy_fcgi` 搭配 `enablereuse=on` 的組合。
-- **WordPress 核心可作為觸發路徑**：Wordfence 在隔離實驗室，用原生 WordPress 7.1.5 的 REST 請求搭配 PHP 8.2.35 重現了未登入執行程式；升到 8.2.36 或關閉連線重複使用後就無法重現。不需要有漏洞的外掛或佈景主題。
-- **舊版 PHP 沒有修補**：5.6 到 8.1 的未支援版本沒有修補版，需改用仍受支援的版本。
-- **尚無已知實際攻擊**：截至 11/20，該 CVE 未列入 CISA 已知遭利用漏洞清單，但技術細節已公開。
+- Air WP Sync（Airtable to WordPress）2.9.1～2.9.4
+- WP Sync for Notion 1.7.4
+- Add-on Brevo for Gravity Forms 2.6.3
+- Add-On for Contact Form 7 to Airtable 2.5.4
+- Add-On for Contact Form 7 to Notion 1.6.4
+- Orders Sync to Airtable for WooCommerce 1.0.2
 
-更新 WordPress 無法修補 PHP。共享或代管主機請查主機商公告，或直接詢問「PHP-FPM 是否已升級到修補版（含廠商的向後移植版）並重啟？」；自管主機請安裝修補版並重啟 PHP-FPM，同時確認網頁伺服器是否開啟連線重複使用。
+好消息是，這些版本**沒有被推送到網站**。WordPress.org 今年 6 月推出的「Protect The Shire」計畫，讓每個新版本要先等一段時間才會進入自動更新，同時有名為 Gandalf 的自動審查程式檢查程式碼；這次兩道關卡都擋下了這批版本，6 個外掛也在當天晚上全部下架。外掛團隊表示，開發者回報帳號遭盜用。這個事件已登錄為 CVE-2026-135202（CVSS 9.8）。
 
-另外，WordPress 核心團隊 11/18 與 PHP 社群的交流摘要提到，約 14.5% 的 WordPress 站台仍跑在 PHP 7.4、約 9% 在 8.1，PHP 8.2 也接近安全支援終點；團隊對 WordPress 7.2 相容 PHP 8.6 的信心很高，外掛生態則是最大變數，並將發布給外掛作者的 PHP 8.6 開發者說明。
+建議動作：有用這 6 個外掛的網站，先確認目前版本是不是上面列的版本。如果是，就把網站當作已被入侵處理：只刪外掛不夠，要檢查 `wp_options` 裡 `airwp_` 開頭的設定、WP-Cron 裡的 `airwp_tick`／`airwp_persist_tick`、上傳目錄裡有沒有多出來的 `.php` 檔，並更換所有管理員密碼與 `wp-config.php` 的安全金鑰。版本不在名單上的網站沒有中招，但外掛已下架、暫時不會有更新，要開始評估替代方案。
 
-→ [原文（Wordfence：CVE-2026-129289）](https://www.wordfence.com/blog/2026/11/cve-2026-129289-wordpress-php-vulnerabilities/)
-→ [原文（PHP 8.5.13 發布公告）](https://www.php.net/releases/8_5_13.php)
-→ [原文（Make Core：PHP 與 WordPress 交流摘要）](https://make.wordpress.org/core/2026/11/20/php-wordpress-chat-nov-2026/)
+→ [原文（Wordfence 分析）](https://www.wordfence.com/blog/2026/11/supply-chain-compromise-backdoors-six-wp-connect-plugins-blocked-by-wordpress-orgs-release-hold/)
+→ [原文（CVE-2026-135202）](https://www.cve.org/CVERecord?id=CVE-2026-135202)
+→ [原文（Protect The Shire 計畫）](https://wordpress.org/news/2026/06/pts/)
 
-### PHP 8.6 正式發布
+### WordPress 7.2 RC3：正式版仍是 12/8，正體中文翻譯完成
 
-PHP 官網顯示 PHP 8.6 於 11/19 釋出，新功能包括部分函式應用（Partial Function Application）、`\Time\Duration` 類別、Polling API 與 `clamp()` 函式。是否要升級，仍建議等外掛與主機環境確認相容後再進行。
+7.2 RC3 於 11/24 深夜（台北時間）推出。這版修正了瀏覽器端圖片處理、選單項目計數過時、HTML 與修訂版資料處理等問題，也強化了 Email 標頭處理、字型上傳相容性，以及大型網站使用 `/random/` 隨機文章網址的效能。依照 11/25 開發者會議的公告，**RC4 排在 12/1**（台北時間 12/1 晚上 11 點），正式版仍是 **12/8**（台北時間 12/8 晚上 11 點），時程沒有變動。官方也將在 12/8 16:00 UTC（台北時間 12/9 凌晨 0 點）於 YouTube 直播 7.2 發布，由貢獻者示範新功能、回答問題。
 
-→ [原文（PHP 8.6 發布頁）](https://www.php.net/releases/8.6/en.php)
+外掛與佈景主題作者：官方建議在 RC 階段完成測試，並把外掛的「Tested up to」更新到 7.2。這兩週新公布、與擴充開發比較相關的開發者說明有：
 
-### Wordfence：針對台灣 .tw 網站的掃描攻擊自 10/26 起增加
+- **編輯器側欄改用 DataForm 打造**：文章編輯器與網站編輯器右側的設定欄，現在和「快速編輯」使用同一套欄位。`PluginDocumentSettingPanel` 等既有擴充方式照常運作，但 6.6 起已棄用的 `__experimentalPluginPostExcerpt` 插槽不再顯示，因為摘要變成欄位、不再是面板。
+- **Entity Fields／Entity Actions API**：外掛用 PHP 註冊一次欄位或操作，就會同時出現在網站編輯器的頁面列表、快速編輯與文章側欄，不用再操作 DOM 去加欄位。
+- **三個新的核心 Ability**：`core/content-query`、`core/users-query`、`core/settings-get`，讓 AI 代理等工具透過 Abilities API 讀取文章、使用者與網站設定（皆為唯讀，並依目前使用者權限回傳）。
 
-Wordfence 檢視亞洲各國家頂級網域的防火牆資料，發現 10/26 到 11/13 之間，每天遭到「惡意檔案上傳」規則攔截的 .tw 網站平均 426 個，前八週平均為 131 個；SQL 注入攔截的 .tw 網站由每日 216 個增至 599 個。日本、韓國、香港、新加坡與中國網域沒有類似變化。Wordfence 將增幅追溯到單一 IP 位址 45.38.60.254，攔截的請求中，攻擊的都是 2017～2024 年已公開的外掛與軟體漏洞，上傳的檔案只是一小段會輸出雜湊值的 PHP（用來確認上傳是否成功），沒有後門；研判是在為台灣網站「探測」有漏洞的目標。該 IP 自 11/14 起的活動大幅減少。
+正體中文方面，7.2 的前台、後台與多站台字串翻譯都已達 100%，正式版推出時就能直接使用完整的中文介面。
 
-這意味著：長期沒更新的外掛會是被盯上的第一個點。建議盤點站上超過一兩年沒更新的外掛，移除不用的，並確認防火牆與檔案上傳限制有開。
+另外，下一版 7.3 已確定會替修訂版比對加上上限：超大文章比對兩個修訂版時，過去可能要跑幾十秒甚至記憶體不足，之後超過上限就改用較簡單的顯示方式，幾乎瞬間完成；需要時可用 `revision_text_diff_options` 篩選器調整。
 
-→ [原文（Wordfence 說明）](https://www.wordfence.com/blog/2026/11/45-38-60-254-the-scanner-behind-the-november-2026-rise-in-attacks-on-tw-websites/)
+→ [原文（RC3）](https://wordpress.org/news/2026/11/wordpress-7-2-release-candidate-3/)
+→ [原文（7.2 發布直播）](https://wordpress.org/news/2026/11/7-2-release-celebration/)
+→ [原文（11/25 開發者會議議程，含 RC4 時程）](https://make.wordpress.org/core/2026/11/25/dev-chat-agenda-nov-25-2026/)
+→ [原文（側欄改用 DataForm）](https://make.wordpress.org/core/2026/11/24/the-editor-inspector-is-now-built-with-dataform/)
+→ [原文（Entity Fields／Actions API）](https://make.wordpress.org/core/2026/11/24/extending-the-inspector-and-site-editor-screens-in-wordpress-7-2/)
+→ [原文（核心 Abilities）](https://make.wordpress.org/core/2026/11/24/core-abilities-for-content-users-and-settings-in-wordpress-7-2/)
+→ [原文（7.3 修訂版比對上限）](https://make.wordpress.org/core/2026/11/25/revision-diffs-now-stop-before-they-time-out/)
+→ [正體中文翻譯進度](https://translate.wordpress.org/locale/zh-tw/default/wp/dev/)
 
-### WordPress 7.2 開發者導覽（Field Guide）出爐
+### WordPress 與 PHP 8.6：外掛開發者要檢查的幾件事
 
-7.2 的 Field Guide 於 11/20 發布，整理給外掛與佈景主題開發者的重點：本版涵蓋 440 多張 Core Trac 工單、21 個新 hook；Gutenberg 版本 23.7～24.3 的更新也一併納入。主要變更包括：客戶端媒體處理擴大到媒體庫格狀頁與「新增媒體檔案」頁（需 Chrome／Edge 137 以上，其他瀏覽器自動退回伺服器端處理）、Abilities API 可宣告每次呼叫都需要的權限（`required_capabilities`），以及上週提過的 REST、jQuery 準備事項。外掛作者請對照清單用 RC 版測試。
+PHP 8.6 於 11/19 推出，WordPress 核心團隊 11/24 整理了相容性說明：7.2 從 Beta 5 起就完全相容 PHP 8.6，最低需求仍是 PHP 7.4。一般站長暫時不必急著升級 PHP，但外掛、佈景主題開發者要注意這些變化：
 
-→ [原文（7.2 Field Guide）](https://make.wordpress.org/core/2026/11/20/wordpress-7-2-field-guide/)
-→ [原文（Abilities API 更新）](https://make.wordpress.org/core/2026/11/19/abilities-api-updates-in-wordpress-7-2/)
+- **自訂串流包裝器必須有 `stream_flush()`**：在 PHP 8.6，沒有這個方法的包裝器，`fclose()`、`file_put_contents()`、`copy()` 都會回傳失敗。像是把媒體直接寫到 S3 等遠端儲存的外掛，圖片明明寫進去了，卻會出現 `image_save_error`。沒東西要清的話，讓它回傳 `true` 即可。
+- **TrueType 字型的 MIME 類型**：`.ttf` 會被辨識成 `font/ttf`，而不是過去的 `font/sfnt`；有自己檢查 MIME 類型的程式要兩種都接受。
+- **GD 圖片翻轉**：PHP 8.6 的 GD 用舊方法翻轉圖片會變成一片黑，連帶影響 EXIF 方向需要翻轉的 JPEG。7.2 已改用 `imageflip()`；自己寫圖片處理的外掛也要跟著改。
+- **`spl_object_hash()` 已棄用**：官方粗略掃描外掛目錄，有 2,300 多個外掛、近 9,000 處在用，建議改成 `spl_object_id()`（注意回傳的是整數，不是字串）。
+
+建議動作：開發者在 PHP 8.6、開啟 `WP_DEBUG` 與 `WP_DEBUG_LOG` 的環境下跑一次自己的外掛與佈景主題；PHP 8.6 的支援不會回補到舊版 WordPress，測試請搭配 7.2 以上。
+
+→ [原文（WordPress and PHP 8.6）](https://make.wordpress.org/core/2026/11/23/wordpress-and-php-8-6/)
 
 ---
 
 ## WooCommerce／電商
 
-### WooCommerce 11.3.1：安全更新，headless 店面要檢查 CORS
+### RY Tools 2026.11.24：金流通知失敗 6 次就封鎖
 
-WooCommerce 11.3.1 於 11/19 發布，官方標示為安全更新，且含資料庫更新。內容涵蓋結帳與訂單驗證（地址、可銷售地區、運費與稅金計算、優惠券使用與每位顧客限制）、顧客帳號與訂單資訊的隱私保護、API 權限收緊，以及商品與 CSV 匯入的資料處理。
+RY Tools for WooCommerce 11/24 推出 2026.11.24。上期介紹的「第三方主動通知異常偵測封鎖機制」門檻變得更嚴：同一家金流的通知在一段時間內驗證失敗 **6 次**（原本 10 次），就會在預設 1 小時內擋下這家金流的所有通知。這版也替速買配（SmilePay）加入查詢交易狀態的功能。另外，外掛要求的 RY Tools Pro 最低版本提高到 2026.11.24，同時有裝付費版 Pro 的店家，兩個要一起更新。
 
-開發者要特別留意：
+建議動作：門檻降低後，有人亂打通知網址時會更快觸發封鎖，封鎖期間正常付款的通知也會被擋。收到封鎖通知信時，請到金流後台核對該時段的交易，把已付款卻停在「待付款」的訂單手動改成「處理中」。
 
-- **Headless 店面**：Store API 的跨網域請求若帶有登入 cookie，現在只允許 WordPress 已允許的來源；不在名單內會出現瀏覽器 CORS 錯誤。需要的話，用 `allowed_http_origins` 過濾器加入店面網域；只用購物車 token 的請求，可改成 `credentials: 'omit'`。
-- **後台 REST**：舊版 wc-admin options 端點現在要求 `manage_woocommerce` 權限，自訂「只能管訂單」角色的整合可能受影響。
-- **佈景主題**：我的帳號新增 `myaccount/form-confirm-email.php` 範本。
+→ [原文（RY Tools 外掛頁）](https://wordpress.org/plugins/ry-woocommerce-tools/#developers)
 
-更新後請實際走一遍購物車與結帳流程。
+### 電商相關外掛漏洞
 
-→ [原文（WooCommerce 11.3.1 發布說明）](https://developer.woocommerce.com/2026/11/19/woocommerce-11-3-1/)
+- **Product Input Fields for WooCommerce**（約 4 千個安裝）2.1.0 以前（CVE-2026-104998，CVSS 9.8）：商品若設了「檔案」類型的輸入欄位並開啟縮圖，未登入者可以上傳可執行的檔案，進而遠端執行程式；請更新到 2.2.0。
+- **WPC Linked Variation**（約 3 千個安裝）4.6.1 以前（CVE-2026-136128，CVSS 8.7）：投稿者等級的帳號可以埋入惡意腳本，等管理員或編輯打開編輯畫面時執行，進而取得管理員權限；請更新到 4.6.1。
 
-### woomp（台灣金流／發票外掛）一週內連發 4 個版本
+→ [原文（Product Input Fields）](https://www.cve.org/CVERecord?id=CVE-2026-104998)
+→ [原文（WPC Linked Variation）](https://www.cve.org/CVERecord?id=CVE-2026-136128)
 
-開源的在地 WooCommerce 外掛 woomp 在 11/19～11/21 釋出 v3.5.31～v3.5.34，重點如下：
+---
 
-- **v3.5.31～v3.5.32**：PayUni V3 定期定額客戶可在「我的帳號」自行換卡；v3.5.32 修正 v3.5.31 的 5 元綁卡授權沒有退回、3D 驗證導回等問題。作者提醒：用過 v3.5.31 換卡的站台，請先更新並暫緩通知客戶換卡，並手動檢查 PayUni 後台的 5 元交易。
-- **v3.5.33**：修正 ezPay 電子發票「自動作廢」從未觸發的問題。更新前就已退款但發票仍有效的訂單，不會被自動補作廢，需要手動處理。
-- **v3.5.34**：修正 PayNow 電子發票會把買家完整地址送給 PayNow 的隱私問題；需要恢復時可用 `paynow_ei_send_buyer_address` 過濾器。
+## 資安
 
-使用上述金流或發票功能的站台，建議先在測試環境確認後再更新。
+### 機器產生的假外掛：把網站變成惡意 JavaScript 發送站
 
-→ [原文（woomp Releases）](https://github.com/zenbuapps/woomp/releases)
+Wordfence 11/25（台北時間）分析一種惡意程式：它是一整個由名稱產生器拼出來的假外掛，資料夾、函式、REST 路徑都是 `trijavascriptly`、`ultravueal` 這類「前綴＋技術名詞＋字尾」的怪名字，三分之二的程式碼是用來混淆的填充文字。它會對未登入的訪客執行攻擊者控制的 JavaScript（可用來導向惡意網站、假更新提示、釣魚畫面等），對已登入的使用者則保持安靜，所以站長自己登入看時很難發現。Wordfence 從兩次事件處理中取得樣本，判斷多半是先拿到管理員帳號，再以管理員身分安裝這個外掛。
+
+建議動作：檢查外掛清單裡有沒有名稱看不懂的外掛（文中列出的資料夾包括 `platformist-quadendpointer`、`framework-triappment` 等），或在網站的 `/wp-json/` 首頁看看有沒有「怪名字＋6 個亂碼字元/v1」格式的 REST 路徑。另外再檢查一次管理員帳號清單，關閉不需要的管理員權限。
+
+→ [原文（Wordfence）](https://www.wordfence.com/blog/2026/11/machine-generated-fake-plugin-turns-wordpress-sites-into-javascript-delivery-points/)
+
+### 其他高風險漏洞
+
+- **W3 Total Cache**（約 80 萬個安裝）2.11.0 以前（CVE-2026-119071，CVSS 8.1）：作者等級以上的帳號可以永久刪除媒體庫裡的任何附件；請更新到 2.11.1。新版也修正頁面快取的幾個問題，例如會設定 Cookie 的回應與帶 HTTP 驗證標頭的請求，不再進入共用快取。
+- **Schema & Structured Data for WP & AMP**（約 10 萬個安裝）1.68 以前（CVE-2026-113774，CVSS 8.8）：未登入者可以透過評論表單把惡意資料存進網站，等管理員之後執行「匯出所有設定」時觸發物件注入；請更新到最新版（目前 1.71.1）。
+- **Database for Contact Form 7, WPforms, Elementor forms**（約 6 萬個安裝）1.5.5 以前（CVE-2026-115867，CVSS 9.8）：未登入者可以上傳可執行的檔案；外掛自己放的 `.htaccess` 在 Nginx、部分 LiteSpeed 設定下無效。請更新到最新版（目前 1.5.7）。
+- **Simple Membership**（約 4 萬個安裝）4.8.9 以前（CVE-2026-133951，CVSS 9.1）：簽章用的密鑰產生方式可被推算，攻擊者可以在免費註冊表單直接註冊到付費會員等級；請更新到 4.9.0 以上（目前 4.9.1）。
+- **WordPress File Upload**（約 1 萬個安裝）5.3.1 以前（CVE-2026-134173，CVSS 9.1）：在特定個人資料與 Email 通知設定下，未登入者可以刪除伺服器上的任意檔案；請更新到 5.3.2。
+- **miniOrange Secure MCP Server**（約 1 萬個安裝）1.5.8 以前（CVE-2026-131688，CVSS 8.1）：持有任一有效 MCP 權杖（包括權限受限的連線測試權杖）的人，可以繞過權限限制，讓自己的帳號直接變成管理員；有讓 AI 工具透過 MCP 連進網站的，請更新到最新版（目前 1.5.11）。
+
+→ [原文（W3 Total Cache）](https://www.cve.org/CVERecord?id=CVE-2026-119071)
+→ [原文（Schema & Structured Data）](https://www.cve.org/CVERecord?id=CVE-2026-113774)
+→ [原文（Database for Contact Form 7）](https://www.cve.org/CVERecord?id=CVE-2026-115867)
+→ [原文（Simple Membership）](https://www.cve.org/CVERecord?id=CVE-2026-133951)
+→ [原文（WordPress File Upload）](https://www.cve.org/CVERecord?id=CVE-2026-134173)
+→ [原文（miniOrange Secure MCP Server）](https://www.cve.org/CVERecord?id=CVE-2026-131688)
+
+---
+
+## 外掛動態
+
+### Contact Form 7 6.2.6：首個測試過 7.2 的版本
+
+Contact Form 7 6.2.6 於 11/23 推出，是第一個標示測試過 WordPress 7.2 的版本。這版強化了 Brevo 整合的權限檢查與 Referer 標頭驗證，改善編輯器與勾選框自由輸入欄位的無障礙標籤，字數計算改用 `input` 事件並先去掉頭尾空白；另外新增一項設定檢查，會提醒 Stripe 整合偏離官方建議做法的表單。需要 WordPress 7.1 以上。
+
+→ [原文（CF7 6.2.6）](https://contactform7.com/2026/11/23/contact-form-7-626/)
+
+### Elementor 4.4.2：修正 AI 相關功能造成的頁面錯誤
+
+Elementor 4.4.2 於 11/24 推出，修正兩個跟 4.4 新功能有關的問題：開啟「產生網站 Markdown」時，訪客可能看到快取的 Markdown 內容而不是正常頁面；開啟 Agent Ready 時，已登入的使用者在內容更新後可能被意外導到登入頁。有開這兩項功能的網站建議更新。
+
+→ [原文（Elementor 更新紀錄）](https://wordpress.org/plugins/elementor/#developers)
+
+### LiteSpeed Cache 7.9.4：物件快取與 .htaccess 修正
+
+LiteSpeed Cache 7.9.4 於 11/25 推出：Redis 連線錯誤不再留下錯誤處理器，Memcached 清除失敗會在下一個請求重試，後端恢復連線後會補做一次清除；停用外掛時會連同標記一起移除 LiteSpeed 寫入 `.htaccess` 的區塊，也不會誤刪使用者自己的規則。另外，儲存 Elementor 佈景主題建構器模板會重新清除全站快取，使用舊版 Domain Key 的網站則需要手動啟用 QUIC.cloud。
+
+→ [原文（LiteSpeed Cache 更新紀錄）](https://wordpress.org/plugins/litespeed-cache/#developers)
+
+### Gutenberg 24.5 正式版
+
+上期介紹的 Gutenberg 24.5 於 11/26 推出正式版，共合併 400 多個修改。除了格線區塊的指定位置與拖曳調整大小、樣式修訂版並排比較、跨區塊的 Notes 註記、文字顏色與醒目提示分開等功能之外，正式版還有：圖片區塊支援框線樣式、全域樣式新增文字換行設定、Template Part 可以放進文章範本（Post Template）裡，以及區塊發生錯誤時多了「複製錯誤」按鈕，方便回報問題。
+
+→ [原文（What's new in Gutenberg 24.5）](https://make.wordpress.org/core/2026/11/26/whats-new-in-gutenberg-24-5-25-november/)
 
 ---
 
 ## 台灣站務與活動
 
-### 台北彩虹小聚：用 AI 做小遊戲，讓人人都能參與社會議題（11/24 週二 18:30）
+### 台北小聚：你的瀏覽器就是 AI，Chrome 內建 AI 實戰（今晚 11/30 週一）
 
-Taipei WordPress Meetup 舉辦，Meetup 頁面顯示已有 24 人報名。
+11/30（一）19:00 起，可能存在的遊樂園 CollaPlay（台北市萬華區武昌街二段 83 之 6 號）。講者李冠緯（李小胖）介紹 Chrome 內建 AI 的 Prompt、Translator、Summarizer 等 API，現場示範用 JavaScript 呼叫瀏覽器裡的 AI 做翻譯、內容生成與結構化資料處理，也會談硬體限制、繁體中文支援，以及怎麼搭配雲端 AI 控制成本。之後有閃電講與交流。
 
-→ [活動頁（Meetup 搜尋結果）](https://www.meetup.com/find/?keywords=wordpress&location=tw--Taiwan&source=EVENTS)
+→ [活動頁](https://www.meetup.com/taipei-wordpress/events/317535370/)
 
-### WordPress 台北小聚 @ 可能存在的遊樂園 CollaPlay（11/30 週一 19:00）
+### 新竹小聚：一人公司如何建立失聯判斷與交接機制（12/19 週六）
 
-Taipei WordPress Meetup 的 11 月例行小聚，地點在 CollaPlay。
+12/19（六）14:00–17:00，FOXLOVE COFFEE（新竹市林森路 281 號，近新竹火車站），免費參加，低消一杯飲料。講者大邵分享一人公司、一人工作室萬一突然失聯，客戶的網站、帳號和流程要怎麼交接。流程包括自我介紹、主題講座、5 分鐘閃電講（可現場報名）與自由交流，會後聚餐自由參加。
 
-→ [活動頁（Meetup 搜尋結果）](https://www.meetup.com/find/?keywords=wordpress&location=tw--Taiwan&source=EVENTS)
+→ [活動頁](https://www.meetup.com/hsinchu-wordpress-meetup/events/317495214/)
+
+### WordCamp Asia 2027 徵求吉祥物 Wapuu 設計（12/8 截止）
+
+WordCamp Asia 2027（馬來西亞檳城）正在徵求今年的官方吉祥物 Wapuu 設計，主題是檳城的娘惹（Peranakan）文化，例如服飾、花磚圖樣、食物與建築。不需要設計背景，個人或團隊都能投稿、可以投多件，官方不建議用 AI 生成最終作品。投稿到 12/8 截止，1/9 公布結果，入選作品會用在大會周邊與印刷品上，著作權仍歸原作者。
+
+→ [原文（徵稿說明）](https://asia.wordcamp.org/2027/call-for-wapuu/)
 
 ---
 
 ## 在地工作室與教學部落格
 
-### 犬哥網站：網站改版會影響 SEO／GEO 嗎？
+### 傑哥架站教室：把文章卡片做成 Bricks 元件，四個地方同步更新
 
-犬哥 11/19 的文章指出，改版本身不一定讓排名下滑，真正的風險是網址、內容、標題與連結的變動沒有被妥善銜接。文章依「改版前 → 新站測試 → 上線當天 → 上線後」整理保護項目：改版前先用 Search Console 與 GA 盤點高價值網址並建立新舊網址對照表；上線時對舊網址做 301 轉址；內容別被 JavaScript 或動畫包住、Schema 與作者資訊別遺失。文章也提醒，換網域、換 CMS、改版型最好不要同時進行，且這些保護只是基礎，不保證被 AI 引用。
+接續上期的 Single／Archive 模板，這篇把同一張文章卡片做成 Bricks 的元件（Component），放到分類頁、文章列表頁、首頁「最新消息」和文章底部「相關文章」，之後只要改一次設計就會全部同步。重點是「元件屬性」：把查詢迴圈與標題標籤開放出來，讓每個位置各自設定，例如首頁只列最新 3 篇、標題用 h3，相關文章則是同分類、排除目前這篇。判斷要不要做成元件的原則是：同一個設計出現在兩個以上的地方，而且之後很可能會改。
 
-→ [原文](https://frankknow.com/how-redesign-affect-seo-geo/)
+→ [原文](https://jclassroom.net/bricks-component-post-card/)
+
+### 金城事務所：追蹤碼、聯盟按鈕別再塞進廣告外掛
+
+作者碰到一個網站在廣告外掛裡塞了六、七十段程式碼，真正的廣告沒幾段。文章整理兩類外掛的分工：廣告外掛（如 Ad Inserter、Advanced Ads）管「文章裡的版位」，程式碼片段外掛（如 Code Snippets、WPCode）管「整個網站」。把追蹤碼放錯地方的後果包括：只會出現在文章頁、首頁和分類頁追蹤不到；文章原始碼混進無關程式碼；幾十段混在一起很難管理；換掉廣告外掛時，表格和聯盟按鈕會一起消失。建議做法是：聯盟按鈕與固定表格做成短代碼，全站追蹤碼放進程式碼片段外掛，文章已經很多時，再用程式碼片段外掛把短代碼自動插到固定位置。
+
+→ [原文](https://iseeu.tw/ad-plugin-vs-code-snippets/)
 
 ---
 
 ## 主機商觀點
 
-### Kinsta：PHP 8.6 有哪些新東西（廠商立場）
+### Kinsta：黑五期間 WooCommerce 出狀況時怎麼處理（廠商立場）
 
-Kinsta 11/20 的文章介紹 PHP 8.6 的新功能（Duration 類別、`clamp()`、部分函式應用與管線運算子等），並回顧發布前出現過的 PHP2Shell 安全漏洞：文章指出已在 10/21 的 RC4 修正。這是主機商的內容行銷文章，立場為其部落格的技術解說，僅供了解版本特性。
+Kinsta 11/24 整理了大促期間商店出問題時的處理順序：先指定一個人負責所有正式站的變更，記下最早出問題的時間與錯誤訊息，在查清楚之前暫停不相關的更新，並在重設或還原之前先把記錄檔存下來。文中特別提醒：顧客看到錯誤，不代表沒有扣款，要先核對金流後台，再決定能不能請顧客重新付款；不要急著把資料庫還原到早上的備份，否則之後進來的訂單紀錄會消失；需要暫停結帳時，也要讓金流的付款通知繼續進得來，已經在付款中的訂單才能正確更新。文中部分步驟以 Kinsta 自家後台與 APM 工具為例。
 
-→ [原文](https://kinsta.com/blog/php-8-6/)
+→ [原文](https://kinsta.com/blog/woocommerce-black-friday/)
+
+---
+
+## 影音
+
+### WordCamp Sofia 2026：在 12 美元的 VPS 上壓力測試並擴展 WordPress
+
+WordPress 官方頻道 11/28 上架的 WordCamp Sofia 2026 講座（約 26 分鐘）。講者在一台每月 12 美元的 VPS 上對 WordPress 做壓力測試，用 Grafana 儀表板看出瓶頸，再改成「混合靜態」的架構，並比較優化前後的表現，附有 GitHub 範例專案。適合自己管 VPS、想知道小主機能撐多少流量的人。
+
+→ [影片](https://www.youtube.com/watch?v=iu17ol005Fs)
 
 ---
 
 ## 社群熱議
 
-### r/Wordpress：每月有 7 萬個網站離開 WordPress，只有 13% 轉往其他 CMS
+### Reddit r/WordPress：網站交給不懂技術的客戶，怎麼避免第一週就被弄壞？
 
-一位使用者引用網站監測服務 theweb.report 的資料（每月重新造訪 CrUX 資料集內的網站，追蹤同一批網域的變化）：本月有 70,603 個網站不再是 WordPress，其中只有 9,481 個（13%）換到其他平台；其餘包含轉址、伺服器預設頁、停放網域、空白頁等，另有約 3.4 萬個無法辨識，作者推測其中不少是用 AI 重建的網站，有些甚至保留了 WordPress 的 uploads/年/月 檔案路徑。留言區的討論分成兩派：有人用本地模型把小型網站改成靜態站，大幅降低成本；也有人認為需要編輯、電商或會員功能的站台不適合這麼做，並擔心把電商搬到自訂的 Next.js、Laravel 後難以長期維護。貼文發出約 4 天，已有 139 則留言。
+一位幫在地小店做網站的開發者發問：交站後客戶想自己改文字、換照片，卻在同一週不小心拖動區塊弄壞首頁版面。回覆整理出幾種做法：替版面區塊開啟鎖定（禁止移動與刪除），或用「僅限內容編輯」只開放文字與圖片；給客戶「編輯」而不是「管理員」帳號；交站前做一份完整備份；錄一段操作影片；並在合約裡寫清楚，因操作失誤造成的版面修復要另外計費。
 
-→ [討論串](https://www.reddit.com/r/Wordpress/comments/1y07t01/70603_sites_left_wordpressorg_a_month_only_9481/)
+→ [討論串](https://www.reddit.com/r/Wordpress/comments/1y8hecf/how_do_you_hand_over_a_wordpress_site_to_a/)
+
+### Reddit r/WordPress：漏洞找得越多，WordPress 越安全？
+
+發文者認為，最近資安更新頻繁雖然很累，但每修掉一個漏洞，下一個被找到的機率就更低，WordPress 最終會變得更安全；而 Linux、PHP、Nginx 等熱門軟體也都面臨一樣的處境。留言有人附和，也有人反駁：修補本身也可能引入新的錯誤，開發者被時程追著跑時，最先被犧牲的往往是完整的回歸測試；還有人認為過去不是漏洞少，而是找不到。
+
+→ [討論串](https://www.reddit.com/r/Wordpress/comments/1y5nbgi/the_more_vulnerabilities_are_found_in_wp_the/)
+
+### Reddit r/WordPress：官方外掛目錄搜不到正確外掛？有人做了重新排序工具
+
+發文者抱怨在官方外掛目錄輸入完整外掛名稱，結果常常不在第一個，於是做了一個只負責重新排序搜尋結果的工具 wpdir.org，也提供小外掛讓後台的外掛搜尋套用同樣的排序。有網友實測 12 次搜尋，確認輸入完整名稱時會排第一，但也回報搜「yoast」時 Yoast Duplicate Post 排在 Yoast SEO 前面；作者隨後公開排序規則並修正。
+
+→ [討論串](https://www.reddit.com/r/Wordpress/comments/1y4r29c/i_have_fixed_the_wordpress_plugin_and_theme_search/)
+
+### Reddit r/woocommerce：用 Cloudflare 免費方案擋機器人、垃圾訂單與測卡
+
+一位做了十多年 WooCommerce 的開發者分享，在 Cloudflare 免費方案設定 5 條安全規則加 1 條快取規則：登入頁與 `xmlrpc.php` 加上自動驗證；擋偽裝成很舊版本瀏覽器的流量；對 HTTP/1.x 流量發出驗證，但放行 WP-Cron、AJAX、REST API、金流回呼（wc-api）與訂單完成頁；對非銷售國家存取購物車、結帳與 Store API 發出驗證；另外讓金流 Webhook 與監控服務先行通過。留言補充：robots.txt 擋不住惡意爬蟲，對 `?filter_`、`?orderby=` 這類篩選網址設規則才真的能減輕主機負擔。
+
+→ [討論串](https://www.reddit.com/r/woocommerce/comments/1y47m60/how_to_protect_a_woocommerce_store_against_bots/)
+
+### Reddit r/woocommerce：後台變慢？先看「排程動作」
+
+WooCommerce 的信件、Webhook、訂閱續扣和很多外掛的背景工作都透過 Action Scheduler 執行。失敗或卡住的工作會讓資料表越長越大、後台越來越慢。檢查方式：到「WooCommerce → 狀態 → 排程動作」看「待處理」和「失敗」的數量，先看是哪個掛鉤名稱一再失敗，找出有問題的外掛再清，否則清完又會長回來。已完成的動作預設保留 30 天後刪除，失敗的則不會自動清。忙碌的商店可以關掉 WP-Cron、改用伺服器排程；留言提醒，關掉 WP-Cron 不會停掉 Action Scheduler 的非同步執行器，可用 `action_scheduler_allow_async_request_runner` 篩選器關閉，改用 `wp action-scheduler run` 定時執行。
+
+→ [討論串](https://www.reddit.com/r/woocommerce/comments/1y63tob/slow_woocommerce_admin_check_your_scheduled/)
+
+### Reddit r/woocommerce：Meta for WooCommerce 同步商品目錄吃光 CPU？
+
+發文者指出，官方 Meta for WooCommerce 外掛目前評分偏低，不少評論提到儲存商品或匯入 CSV 時，商品目錄同步讓 CPU 飆到 100%，想知道大家是保留官方外掛、只停用自動同步，還是改用商品 Feed 外掛並另外處理 Pixel 與轉換 API。有人回覆主要問題不是外掛同步，而是 Meta 的爬蟲大量造訪；也有人在客戶站查到元兇是 Action Scheduler 裡大量失敗的 `wc_facebook_regenerate_feed` 工作。
+
+→ [討論串](https://www.reddit.com/r/woocommerce/comments/1y5auqi/has_meta_for_woocommerce_catalog_sync_spiked_cpu/)
 
 ---
 
 ## 職缺（近 7 日）
 
-### 104｜網站、行銷、FB文字編輯（愛露營）
+本期職缺來自 104 與 1111，分布在雙北、新竹與宜蘭，有 WordPress 網頁設計與 PHP 開發職，也有不少把 WordPress 官網維運併入行銷、內容或行政工作的職缺。
 
-台中北屯；月薪 29,500 元以上。需熟悉 WordPress 網站後台操作，負責露營與戶外主題的文字編輯、品牌文案與社群經營，以及網站與社群平台的維護；相關經歷或觀光、旅遊背景可加分。（更新日期 11/23）
+### 104｜WordPress 網頁設計師（小犬科技）
+新北中和；月薪 36,000～52,000 元。以 WordPress 網頁設計為主，歡迎 UI 或視覺設計背景轉職。（更新日期 11/29）
 
-→ [職缺](https://www.104.com.tw/job/7t6wy)
+→ [職缺](https://www.104.com.tw/job/8t1iw)
+
+### 104｜PHP 後端工程師（樂活多媒體）
+宜蘭，混合辦公；月薪 38,000～45,000 元。客製化系統開發並以 AI 輔助，也接受 WordPress 客製化、外掛開發或 WooCommerce 整合的工作。（更新日期 11/30）
+
+→ [職缺](https://www.104.com.tw/job/4od9t)
+
+### 104｜WORDPRESS網站管理行銷人員（炫煬國際行銷）
+新北中和；月薪 36,000 元以上。負責 WordPress 網站管理並搭配行銷工作。（更新日期 11/26）
+
+→ [職缺](https://www.104.com.tw/job/879me)
+
+### 104｜內容行銷企劃（麗寶生醫）
+台北中山；月薪 36,000～45,000 元。內容行銷企劃，工作項目包含協助 WordPress／WooCommerce 後台的基本操作。（更新日期 11/24）
+
+→ [職缺](https://www.104.com.tw/job/94tic)
+
+### 104｜資訊助理（新竹縣流浪動物珍愛協會）
+新竹竹北；月薪 33,000～40,000 元。協會資訊行政工作，內容包含 WordPress 網站管理。（更新日期 11/29）
+
+→ [職缺](https://www.104.com.tw/job/8yn18)
+
+### 104｜官網上架文章照片（藝瓦室內裝修）
+時薪 196～200 元。負責官網文章與照片上架，需熟悉 WordPress 等 CMS 操作、基礎 HTML 與 Canva／Photoshop。（更新日期 11/29）
+
+→ [職缺](https://www.104.com.tw/job/942qv)
+
+### 1111｜網站前端設計師（政久興業）
+台北內湖；面議（經常性薪資 4 萬元以上）。需熟悉 WordPress 平台與外掛，能獨立架設與維護網站，要求 3 年以上經驗。（更新日期 11/26）
+
+→ [職缺](https://www.1111.com.tw/job/133049293)
+
+### 1111｜SEO行銷助理（政久興業）
+台北內湖；面議（經常性薪資 4 萬元以上）。負責 SEO 與行銷，需對 Wix、Shopify 或 WordPress 有基本了解，並具建站與 SEO 經驗。（更新日期 11/26）
+
+→ [職缺](https://www.1111.com.tw/job/133049286)
 
 ---
 
