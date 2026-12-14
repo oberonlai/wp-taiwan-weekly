@@ -116,7 +116,3 @@ Kinsta（主機商）整理 7.2 的編輯器、設計工具與開發者 API，�
 高雄市前金區；月薪 3.2 萬–4 萬元；經歷不拘、專科。職稱為整合行銷數位行銷專員，工作含 SEO／GEO 內容佈局與網站專案，需熟悉 WordPress 與 Elementor。公司規模 1–10 人，頁面更新日期 12/09。
 
 → [職缺](https://www.104.com.tw/job/8kom7)
-
----
-
-*《WP 台灣週報》獨立研究一手來源出刊。線上目錄：https://oberonlai.github.io/wp-taiwan-weekly/*
